@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>今日趣味上班吉凶占卜</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons for buttons/decorations -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts for styled texts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bungee+Spice&family=Noto+Sans+TC:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #1e1e2f 0%, #0f0f16 100%);
+        }
+        /* 3D 翻牌效果相關樣式 */
+        .card-container {
+            perspective: 1200px;
+        }
+        .card-inner {
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+            height: 100%;
+            width: 100%;
+        }
+        .card-flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+        }
+        .card-back {
+            z-index: 2;
+            transform: rotateY(0deg);
+        }
+        .card-front {
+            z-index: 1;
+            transform: rotateY(180deg);
+        }
+        /* 泡泡動畫 */
+        @keyframes float {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+        .floating-effect {
+            animation: float 4s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="text-white min-h-screen flex flex-col justify-between overflow-x-hidden relative">
+
+    <!-- 頂部裝飾背景 -->
+    <div class="absolute top-0 left-0 w-full h-96 bg-gradient-to-b from-indigo-900/20 to-transparent pointer-events-none"></div>
+
+    <!-- 遊戲主容器 -->
+    <main class="container mx-auto px-4 py-8 flex-grow flex flex-col items-center justify-center max-w-4xl relative z-10">
+        
+        <!-- 標題區域 -->
+        <header id="game-header" class="text-center mb-8 transition-all duration-500">
+            <h1 class="text-4xl md:text-5xl font-black tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-yellow-300 via-pink-400 to-indigo-400 drop-shadow-lg mb-2">
+                💼 今日上班吉凶占卜 ✨
+            </h1>
+            <p class="text-gray-400 text-sm md:text-base">
+                每日一占！翻開屬於你今天的社畜生存指引
+            </p>
+        </header>
+
+        <!-- 占卜說明區 -->
+        <div id="instructions" class="text-center mb-8 max-w-md bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-md transition-all duration-500">
+            <p class="text-yellow-300 font-semibold mb-1">🔮 占卜規則：</p>
+            <p class="text-gray-300 text-sm">
+                請閉上眼睛，深呼吸三次，心中默唸「今天上班能順利度過嗎？」，然後憑直覺在下方五張社畜牌卡中選取一張。
+            </p>
+        </div>
+
+        <!-- 牌卡區域 -->
+        <div id="cards-grid" class="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-6 w-full max-w-4xl justify-center items-center px-2 py-4">
+            <!-- 5 張牌會由此處 JS 動態生成 -->
+        </div>
+
+        <!-- 詳細結果顯示區 (預設隱藏) -->
+        <div id="result-panel" class="hidden w-full max-w-2xl bg-slate-900/80 border border-indigo-500/30 rounded-3xl p-6 md:p-8 backdrop-blur-lg shadow-2xl mt-4 transform scale-95 opacity-0 transition-all duration-700">
+            <!-- 這裡會塞入選中牌卡的詳細吉凶內容 -->
+            <div id="result-content" class="flex flex-col items-center">
+                <!-- JS 動態插入內容 -->
+            </div>
+
+            <!-- 分享與重新占卜按鈕區 -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-center items-center mt-8 pt-6 border-t border-white/10 w-full">
+                <button onclick="shareResult()" class="w-full sm:w-auto bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-bold px-6 py-3 rounded-full shadow-lg hover:shadow-indigo-500/20 active:scale-95 transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-share-nodes"></i> 分享今日吉凶到社群
+                </button>
+                <button onclick="restartDivination()" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-yellow-400 hover:text-yellow-300 border border-yellow-400/30 hover:border-yellow-300/60 font-bold px-6 py-3 rounded-full active:scale-95 transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-right"></i> 重新占卜
+                </button>
+            </div>
+        </div>
+
+        <!-- 自製通知提示盒 -->
+        <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-slate-800 border border-green-500 text-green-300 px-6 py-3 rounded-full shadow-xl opacity-0 translate-y-5 pointer-events-none transition-all duration-300 flex items-center gap-2 z-50">
+            <i class="fa-solid fa-circle-check"></i>
+            <span id="toast-message">連結已複製！快分享給其他同事吧！</span>
+        </div>
+
+    </main>
+
+    <!-- 頁尾宣告 -->
+    <footer class="text-center py-6 text-xs text-gray-500 border-t border-white/5 bg-black/20 w-full relative z-10">
+        <p>© 2026 今日上班吉凶占卜社. 僅供娛樂，如有雷同，純屬今天運氣不好 😈</p>
+    </footer>
+
+    <!-- JS 邏輯 -->
+    <script>
+        // 1. 五種不同的牌卡花色與Q版上班族插畫 (使用更穩定的內聯顏色 SVG，避免顏色遺失)
+        const CARD_SUITS = [
+            {
+                id: 'coffee',
+                name: '爆肝咖啡杯',
+                desc: '辦公桌上的靈魂，負責每天為你注入續命能量。',
+                bgColor: 'from-amber-600 to-amber-900',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Q版咖啡杯 -->
+                    <rect x="30" y="30" width="40" height="45" rx="10" fill="#f5e0c3"/>
+                    <rect x="35" y="38" width="30" height="32" rx="6" fill="#8B5A2B"/>
+                    <path d="M70,42 C78,42 78,58 70,58" stroke="#f5e0c3" stroke-width="6" fill="none"/>
+                    
+                    <!-- 爆青筋與疲憊表情 -->
+                    <path d="M35,33 L41,36 M41,33 L35,36" stroke="#EF4444" stroke-width="2"/> <!-- 紅色青筋 -->
+                    <circle cx="43" cy="48" r="4" fill="#000000"/>
+                    <circle cx="57" cy="48" r="4" fill="#000000"/>
+                    <ellipse cx="43" cy="52" rx="3" ry="1" fill="#FFC0CB"/>
+                    <ellipse cx="57" cy="52" rx="3" ry="1" fill="#FFC0CB"/>
+                    
+                    <!-- 慘笑口 -->
+                    <path d="M46,58 Q50,62 54,58" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    
+                    <!-- 蒸汽 -->
+                    <path d="M40,15 Q43,22 40,25" stroke="#FFFFFF" stroke-width="3" fill="none" opacity="0.8" stroke-linecap="round"/>
+                    <path d="M50,12 Q53,20 50,25" stroke="#FFFFFF" stroke-width="3" fill="none" opacity="0.8" stroke-linecap="round"/>
+                    <path d="M60,16 Q63,23 60,25" stroke="#FFFFFF" stroke-width="3" fill="none" opacity="0.8" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 'screen',
+                name: '萬惡投影幕',
+                desc: '會議室內令人聞風喪膽的白幕，通常伴隨著無盡的檢討。',
+                bgColor: 'from-blue-600 to-blue-900',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 投影幕結構 -->
+                    <rect x="20" y="20" width="60" height="8" rx="2" fill="#4B5563"/>
+                    <rect x="25" y="28" width="50" height="35" rx="2" fill="#E5E7EB"/>
+                    
+                    <!-- 投影片上的慘淡下跌數據圖 -->
+                    <path d="M30,55 L42,50 L50,58 L58,38 L70,48" fill="none" stroke="#EF4444" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="58" cy="38" r="3.5" fill="#EF4444"/>
+                    
+                    <!-- Q版不甘心的表情在螢幕上 -->
+                    <circle cx="42" cy="34" r="3.5" fill="#1F2937"/>
+                    <circle cx="58" cy="34" r="3.5" fill="#1F2937"/>
+                    <path d="M47,43 Q50,39 53,43" stroke="#1F2937" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    
+                    <!-- 支架 -->
+                    <line x1="50" y1="63" x2="50" y2="80" stroke="#9CA3AF" stroke-width="4"/>
+                    <path d="M35,80 L65,80" stroke="#9CA3AF" stroke-width="4" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 'keyboard',
+                name: '摸魚神鍵盤',
+                desc: '啪啪啪地響個不停，其實其中80%都是在回私人訊息或網購。',
+                bgColor: 'from-teal-600 to-teal-900',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 鍵盤本體 -->
+                    <rect x="15" y="38" width="70" height="35" rx="6" fill="#374151" stroke="#9CA3AF" stroke-width="2"/>
+                    
+                    <!-- 炫彩鍵帽 -->
+                    <rect x="22" y="44" width="10" height="8" rx="2" fill="#10B981"/>
+                    <rect x="35" y="44" width="10" height="8" rx="2" fill="#3B82F6"/>
+                    <rect x="48" y="44" width="10" height="8" rx="2" fill="#F59E0B"/>
+                    <rect x="61" y="44" width="10" height="8" rx="2" fill="#EC4899"/>
+                    <rect x="73" y="44" width="6" height="21" rx="1" fill="#EF4444"/> <!-- Enter -->
+                    <rect x="22" y="56" width="15" height="8" rx="2" fill="#8B5CF6"/> <!-- Shift -->
+                    <rect x="41" y="56" width="28" height="8" rx="2" fill="#6B7280"/> <!-- Space -->
+                    
+                    <!-- Q版雙眼 -->
+                    <circle cx="42" cy="22" r="4" fill="#ffffff"/>
+                    <circle cx="58" cy="22" r="4" fill="#ffffff"/>
+                    <circle cx="42" cy="22" r="2" fill="#000000"/>
+                    <circle cx="58" cy="22" r="2" fill="#000000"/>
+                    <path d="M46,29 Q50,33 54,29" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 'clock',
+                name: '神聖下班鐘',
+                desc: '指針指向18:00的一瞬間，是你每天靈魂獲得救贖的唯一時刻。',
+                bgColor: 'from-emerald-600 to-emerald-900',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 外鐘 -->
+                    <circle cx="50" cy="50" r="35" fill="#34D399" stroke="#FFFFFF" stroke-width="4"/>
+                    <!-- 鐘面 -->
+                    <circle cx="50" cy="50" r="29" fill="#FFFFFF"/>
+                    
+                    <!-- 18:00 下班時間！ -->
+                    <line x1="50" y1="50" x2="50" y2="68" stroke="#EF4444" stroke-width="4" stroke-linecap="round"/> <!-- 時針向下 -->
+                    <line x1="50" y1="50" x2="50" y2="28" stroke="#111827" stroke-width="3" stroke-linecap="round"/> <!-- 分針向上 -->
+                    
+                    <!-- 歡樂Q版笑臉 -->
+                    <path d="M38,42 Q41,37 44,42" stroke="#111827" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    <path d="M56,42 Q59,37 62,42" stroke="#111827" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    <path d="M43,48 Q50,56 57,48" stroke="#EF4444" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                    
+                    <!-- 閃閃發光星芒 -->
+                    <polygon points="15,20 18,12 25,15 18,18" fill="#FBBF24"/>
+                    <polygon points="85,25 80,18 75,25 80,30" fill="#FBBF24"/>
+                </svg>`
+            },
+            {
+                id: 'phone',
+                name: '奪命連環Call',
+                desc: '只要鈴聲一響，腦中的警報就會隨之大作。恐懼的來源。',
+                bgColor: 'from-rose-600 to-rose-900',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 桌機電話本體 -->
+                    <rect x="25" y="35" width="50" height="40" rx="8" fill="#4B5563" stroke="#F3F4F6" stroke-width="2"/>
+                    
+                    <!-- 聽筒 -->
+                    <path d="M15,28 C30,16 70,16 85,28" stroke="#EF4444" stroke-width="8" stroke-linecap="round" fill="none"/>
+                    <rect x="13" y="24" width="12" height="15" rx="3" fill="#EF4444"/>
+                    <rect x="75" y="24" width="12" height="15" rx="3" fill="#EF4444"/>
+                    
+                    <!-- 振鳴聲波 -->
+                    <path d="M8,20 Q1,35 8,50" stroke="#F59E0B" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M92,20 Q99,35 92,50" stroke="#F59E0B" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    
+                    <!-- 驚恐表情在電話主體 -->
+                    <ellipse cx="42" cy="55" rx="4" ry="6" fill="#FFFFFF"/>
+                    <ellipse cx="58" cy="55" rx="4" ry="6" fill="#FFFFFF"/>
+                    <circle cx="42" cy="55" r="2" fill="#000"/>
+                    <circle cx="58" cy="55" r="2" fill="#000"/>
+                    <circle cx="50" cy="65" r="4.5" fill="#EF4444"/>
+                </svg>`
+            }
+        ];
+
+        // 2. 趣味爆笑吉凶池 (每次點選隨機抽取一種組合)
+        const FORTUNE_POOL = [
+            {
+                title: '🎉 究極大吉',
+                badgeBg: 'bg-yellow-400 text-slate-900',
+                text: '老闆今天請假一整天！',
+                desc: '今天辦公室群龍無首，空氣格外芬芳。你可以光明正大地戴上耳機聽歌，甚至悄悄點一杯豪華下午茶，完全沒有人會打擾你的悠閒時光！',
+                guide: '建議把握機會：今天極度適合在摸魚的同時，把本週的工作計畫「看似很忙地」排程完畢。'
+            },
+            {
+                title: '🍀 幸運小吉',
+                badgeBg: 'bg-emerald-500 text-white',
+                text: '主管主動請喝星巴克！',
+                desc: '主管今天心情大好，突然在群組問「大家要喝什麼？」。更棒的是，你點了最貴的特大杯焦糖瑪奇朵，主管結帳時完全沒有眨眼！',
+                guide: '今日宜：在道謝時，用最誠懇的眼神和主管說「謝謝老大，今天工作充滿動力！」（即使你還是打算摸魚）。'
+            },
+            {
+                title: '🍵 平淡中平',
+                badgeBg: 'bg-blue-400 text-slate-900',
+                text: '會議因故臨時取消！',
+                desc: '本來下午三點有一個要被狂釘進度的「冗長週會」，沒想到在兩點五十分時，主辦人突然發送「因時程衝突，今日會議取消，改下週進行」的通知。',
+                guide: '今日宜：默默關掉準備好的簡報投影片，到茶水間漫無目的地洗杯子十分鐘來慶祝。'
+            },
+            {
+                title: '🌧️ 微妙小凶',
+                badgeBg: 'bg-orange-500 text-white',
+                text: '想上廁所時，發現廁所故障維修中。',
+                desc: '肚子傳來一陣急促的滾痛，你夾著雙腿一路狂奔到你最熟悉的「神聖馬桶區」，門口卻立著一塊冰冷的黃色牌子：「維修中，請至其他樓層」。',
+                guide: '今日忌：暴飲暴食。建議跨樓層尋找神祕的「隱藏版馬桶」，有助於鍛鍊大腿肌肉與忍耐意志。'
+            },
+            {
+                title: '💀 絕望大凶',
+                badgeBg: 'bg-red-600 text-white animate-pulse',
+                text: '快下班時，主管說：「大家留一下，我們對個齊」。',
+                desc: '手錶指針已經來到 17:55，你包包已經收拾妥當，手指正放在「關機」鍵上。這時主管悠悠地站起來，拍拍手說：「大家手邊工作先停一下，我們開個10分鐘的會對一下進度。」（結果開到晚上七點）。',
+                guide: '求生防禦：立刻擺出極度疲憊且正在深度思考的表情，並暗中將眼藥水點滿雙眼，營造出你已經為公司燃燒殆盡的模樣。'
+            },
+            {
+                title: '🍿 奇特中吉',
+                badgeBg: 'bg-amber-400 text-slate-950',
+                text: '隔壁同事正在偷偷講公司八卦，被你全程聽到！',
+                desc: '今天不用戴耳機，因為隔壁茶水間傳來驚天秘密。你一邊裝作瘋狂打字，一邊豎起耳朵，掌握了第一手的「人事變動秘辛」，吃瓜吃得飽飽飽！',
+                guide: '今日宜：保持低調，將八卦深藏於心。切忌在主管背後露出過於燦爛的神祕微笑。'
+            },
+            {
+                title: '⚡ 驚悚小凶',
+                badgeBg: 'bg-rose-500 text-white',
+                text: '帶了愛心便當，卻發現微波爐大排長龍！',
+                desc: '中午鐘聲一響，你優雅地拿出昨晚準備的精美便當。走到微波爐前，卻發現前面排了 8 個同事，每個人都要加熱 3 分鐘。輪到你時，午休時間已經過了一半。',
+                guide: '應對措施：下次請在 11:50 假裝去上廁所，順便把便當偷偷拿去微波，搶佔先機。'
+            }
+        ];
+
+        // 3. 隨機洗牌演算法
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        let selectedIndex = null;
+        let generatedCardsData = [];
+
+        // 4. 初始化並生成 5 張卡片
+        function initGame() {
+            const container = document.getElementById('cards-grid');
+            container.innerHTML = '';
+            
+            // 隱藏結果區
+            const resultPanel = document.getElementById('result-panel');
+            resultPanel.classList.add('hidden', 'opacity-0', 'scale-95');
+            
+            // 恢復標題與說明區
+            document.getElementById('game-header').classList.remove('opacity-50', 'scale-95');
+            document.getElementById('instructions').classList.remove('hidden');
+
+            // 隨機打亂牌面設計
+            const randomizedSuits = shuffleArray(CARD_SUITS);
+            // 隨機挑選 5 個吉凶結果
+            const randomizedFortunes = shuffleArray(FORTUNE_POOL);
+
+            generatedCardsData = [];
+
+            // 生成五張牌的組合數據
+            for (let i = 0; i < 5; i++) {
+                generatedCardsData.push({
+                    id: i,
+                    suit: randomizedSuits[i % randomizedSuits.length],
+                    fortune: randomizedFortunes[i % randomizedFortunes.length]
+                });
+            }
+
+            // 動態渲染 DOM
+            generatedCardsData.forEach((card, idx) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'card-container w-full aspect-[3/4] cursor-pointer transition-all duration-500 hover:-translate-y-2';
+                cardEl.id = `card-wrapper-${idx}`;
+                cardEl.onclick = () => selectCard(idx);
+
+                cardEl.innerHTML = `
+                    <div id="card-inner-${idx}" class="card-inner relative rounded-2xl shadow-xl border border-white/10 overflow-hidden bg-slate-800">
+                        
+                        <!-- 卡片背面 (初始顯示) -->
+                        <div class="card-back flex flex-col items-center justify-center p-4 bg-gradient-to-br from-indigo-900 via-slate-800 to-indigo-950">
+                            <!-- 神秘星盤與社畜標誌 Q 版花紋 -->
+                            <div class="w-16 h-16 md:w-20 md:h-20 border-4 border-dashed border-yellow-400/30 rounded-full flex items-center justify-center floating-effect mb-4">
+                                <i class="fa-solid fa-laptop-code text-3xl text-yellow-400/50"></i>
+                            </div>
+                            <span class="text-xs font-bold text-yellow-400/70 tracking-widest uppercase">點擊占卜</span>
+                            <div class="absolute bottom-2 text-[10px] text-gray-500 font-mono">OFFICE TAROT</div>
+                        </div>
+
+                        <!-- 卡片正面 (翻牌後顯示) -->
+                        <div class="card-front flex flex-col justify-between p-4 bg-gradient-to-br ${card.suit.bgColor}">
+                            <div class="flex justify-between items-center w-full">
+                                <span class="text-xs bg-black/40 text-white px-2 py-1 rounded-full font-bold">
+                                    ${card.suit.name}
+                                </span>
+                                <i class="fa-solid fa-star text-yellow-300 text-xs animate-bounce"></i>
+                            </div>
+                            <!-- Q 版圖案插畫 (SVG) -->
+                            <div class="w-full h-28 flex items-center justify-center my-2 p-1">
+                                ${card.suit.svg}
+                            </div>
+                            <div class="text-center">
+                                <div class="text-[10px] text-white/70 uppercase tracking-widest mb-1">今日運勢</div>
+                                <div class="text-lg font-black text-white drop-shadow-md truncate">
+                                    ${card.fortune.title.split(' ')[1] || '命運'}
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                `;
+                container.appendChild(cardEl);
+            });
+        }
+
+        // 5. 點擊卡片觸發的動畫與結果邏輯
+        function selectCard(clickedIndex) {
+            selectedIndex = clickedIndex;
+            const selectedCardData = generatedCardsData[clickedIndex];
+
+            // 播放翻牌動畫
+            const innerCard = document.getElementById(`card-inner-${clickedIndex}`);
+            innerCard.classList.add('card-flipped');
+
+            // 縮小標題與隱藏指引，增加沉浸感
+            document.getElementById('game-header').classList.add('opacity-50', 'scale-95');
+            document.getElementById('instructions').classList.add('hidden');
+
+            // 讓其他卡片消失
+            for (let i = 0; i < 5; i++) {
+                const cardWrapper = document.getElementById(`card-wrapper-${i}`);
+                if (i !== clickedIndex) {
+                    cardWrapper.classList.add('opacity-0', 'scale-75', 'pointer-events-none');
+                    // 延遲隱藏，避免破壞排版
+                    setTimeout(() => {
+                        cardWrapper.style.display = 'none';
+                    }, 500);
+                }
+            }
+
+            // 集中選中的卡片
+            const selectedCardWrapper = document.getElementById(`card-wrapper-${clickedIndex}`);
+            selectedCardWrapper.classList.add('md:col-start-3', 'md:col-span-1'); // 置中
+            selectedCardWrapper.classList.remove('hover:-translate-y-2');
+            selectedCardWrapper.onclick = null; // 移除點擊事件防止重複點擊
+
+            // 準備並顯示詳細結果面板
+            setTimeout(() => {
+                showResultPanel(selectedCardData);
+            }, 800);
+        }
+
+        // 6. 渲染結果詳情
+        function showResultPanel(cardData) {
+            const resultPanel = document.getElementById('result-panel');
+            const resultContent = document.getElementById('result-content');
+
+            resultContent.innerHTML = `
+                <!-- 迷你吉凶徽章 -->
+                <span class="px-4 py-1.5 rounded-full text-sm font-black uppercase tracking-wider shadow-md ${cardData.fortune.badgeBg} mb-4">
+                    ${cardData.fortune.title}
+                </span>
+                
+                <!-- 牌面花色與名稱 -->
+                <div class="text-indigo-300 font-bold text-sm mb-1">
+                    🔮 抽中卡牌：【${cardData.suit.name}】
+                </div>
+                <p class="text-xs text-gray-400 text-center max-w-md mb-6 italic">
+                    「${cardData.suit.desc}」
+                </p>
+
+                <!-- 核心吉凶事件 -->
+                <div class="bg-white/5 border border-white/10 rounded-2xl px-6 py-5 w-full text-center mb-6">
+                    <div class="text-gray-400 text-xs uppercase tracking-widest mb-1">今日事件預告</div>
+                    <div class="text-xl md:text-2xl font-black text-yellow-300 drop-shadow">
+                        ${cardData.fortune.text}
+                    </div>
+                </div>
+
+                <!-- 詳細解說 -->
+                <div class="w-full text-left space-y-4 text-gray-300 text-sm md:text-base leading-relaxed">
+                    <div>
+                        <h4 class="text-purple-400 font-bold flex items-center gap-1.5 mb-1">
+                            <i class="fa-solid fa-comment-dots"></i> 命運詳細解析：
+                        </h4>
+                        <p class="bg-slate-950/40 p-3 rounded-xl border border-white/5 text-gray-300">
+                            ${cardData.fortune.desc}
+                        </p>
+                    </div>
+
+                    <!-- 上班惡趣味指引 -->
+                    <div>
+                        <h4 class="text-rose-400 font-bold flex items-center gap-1.5 mb-1">
+                            <i class="fa-solid fa-shield-halved"></i> 社畜生存防禦指引：
+                        </h4>
+                        <p class="bg-rose-950/20 p-3 rounded-xl border border-rose-500/10 text-rose-200">
+                            ${cardData.fortune.guide}
+                        </p>
+                    </div>
+                </div>
+            `;
+
+            // 展示面板動畫
+            resultPanel.classList.remove('hidden');
+            setTimeout(() => {
+                resultPanel.classList.remove('opacity-0', 'scale-95');
+                resultPanel.classList.add('opacity-100', 'scale-100');
+            }, 100);
+        }
+
+        // 7. 分享功能
+        function shareResult() {
+            if (selectedIndex === null) return;
+            const data = generatedCardsData[selectedIndex];
+            
+            // 構造分享文字
+            const shareText = `【🔮 今日上班吉凶占卜】\n我抽中了牌卡：【${data.suit.name}】\n今日吉凶結果：${data.fortune.title} - ${data.fortune.text}\n生存防禦指引：${data.fortune.guide}\n\n你也來測測今天的社畜運勢吧！ 👉 (點擊此處進行占卜)`;
+
+            // 使用傳統方式複製剪貼簿以維持 iframe 相容性
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = shareText;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast('📝 占卜結果已成功複製到剪貼簿！快去 LINE 群組或 FB 毒害同事吧！');
+                } else {
+                    showToast('複製失敗，請手動複製結果。');
+                }
+            } catch (err) {
+                showToast('瀏覽器不支援複製，請截圖分享！');
+            }
+            
+            document.body.removeChild(tempTextArea);
+        }
+
+        // 8. 顯示自訂 Toast 通知
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = message;
+            
+            toast.classList.remove('opacity-0', 'translate-y-5', 'pointer-events-none');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-5', 'pointer-events-none');
+            }, 3000);
+        }
+
+        // 9. 重新占卜
+        function restartDivination() {
+            selectedIndex = null;
+            initGame();
+        }
+
+        // 網頁載入時啟動
+        window.onload = function() {
+            initGame();
+        };
+    </script>
+</body>
+</html>
